@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.log
+*.zip
+recordings/
+exports/
+.venv/
+node_modules/
+playwright-report/
+test-results/
