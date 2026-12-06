@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>477-12.6 · AI 面试工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">跳转到工作区</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="应用导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div>
+          <strong>477-12.6</strong>
+          <small>AI 面试工作台</small>
+        </div>
+      </div>
+      <nav class="nav" aria-label="工作区">
+        <button type="button" data-view-target="workbench" aria-current="page"><i class="icon icon-grid" aria-hidden="true"></i>面试工作台</button>
+        <button type="button" data-view-target="practice"><i class="icon icon-chat" aria-hidden="true"></i>模拟面试</button>
+        <button type="button" data-view-target="library"><i class="icon icon-library" aria-hidden="true"></i>资料库</button>
+        <button type="button" data-view-target="history"><i class="icon icon-clock" aria-hidden="true"></i>历史与复盘</button>
+        <button type="button" data-view-target="settings"><i class="icon icon-slider" aria-hidden="true"></i>模型设置</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="local-mark" aria-hidden="true"><i class="icon icon-laptop"></i></div>
+        <div><b>本地工作区</b><small>资料与历史保存在浏览器</small></div>
+      </div>
+    </aside>
+
+    <div class="workspace" id="workspace" tabindex="-1">
+      <header class="topbar">
+        <div class="status-pill"><span class="status-dot" aria-hidden="true"></span><span id="connection-status" role="status">模型待配置</span></div>
+        <button class="button button-quiet" id="new-session" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
+      </header>
+
+      <main class="content">
+        <section data-view="workbench" aria-labelledby="workbench-title">
+          <header class="page-intro">
+            <h1 id="workbench-title">面试工作台</h1>
+            <p>记录问题，结合你的项目和经历生成参考回答。</p>
+          </header>
+          <div class="workbench-grid">
+            <article class="card question-card">
+              <header class="card-header">
+                <div class="card-title"><i class="icon icon-compose" aria-hidden="true"></i><h2>题目输入</h2></div>
+                <button class="text-button" id="sample-question" type="button">试用示例 <span aria-hidden="true">↗</span></button>
+              </header>
+              <form id="question-form" class="card-body">
+                <label class="sr-only" for="question-input">面试题目</label>
+                <textarea id="question-input" rows="6" placeholder="输入或粘贴面试问题……"></textarea>
+                <div class="image-preview" id="image-preview" hidden>
+                  <img class="photo-thumbnail" id="photo-thumbnail" width="48" height="32" alt="题图预览">
+                  <span id="image-name"></span>
+                  <button class="text-button" id="image-remove" type="button">移除图片</button>
+                </div>
+                <div class="input-tools" aria-label="题目输入方式">
+                  <label class="button button-quiet file-button">
+                    <i class="icon icon-image" aria-hidden="true"></i>导入题图
+                    <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp">
+                  </label>
+                  <button class="button button-quiet" id="mic-record" type="button"><i class="icon icon-mic" aria-hidden="true"></i>麦克风</button>
+                  <button class="button button-quiet" id="tab-record" type="button"><i class="icon icon-laptop" aria-hidden="true"></i>共享音频</button>
+                  <button class="button button-quiet" id="stop-record" type="button" disabled>停止录制</button>
+                  <button class="button button-quiet" id="transcribe" type="button" disabled>转写录音</button>
+                  <button class="button button-quiet" id="download-recording" type="button" disabled>下载录音</button>
+                </div>
+                <span class="field-status" id="audio-status" role="status"></span>
+                <audio id="audio-player" controls hidden></audio>
+                <div class="form-footer">
+                  <button class="button button-accent" id="send-question" type="submit">生成参考回答 <span aria-hidden="true">↗</span></button>
+                  <button class="button button-quiet" id="stop-answer" type="button" hidden>停止生成</button>
+                </div>
+              </form>
+            </article>
+
+            <article class="card answer-card">
+              <header class="card-header">
+                <div class="card-title"><i class="icon icon-spark" aria-hidden="true">✦</i><h2>参考回答</h2></div>
+                <button class="button button-quiet button-small" id="answer-copy" type="button" aria-label="复制参考回答"><i class="icon icon-copy" aria-hidden="true"></i>复制</button>
+              </header>
+              <div class="answer-output output" id="answer-output" aria-label="生成的参考回答"><div class="empty"><span class="empty-icon" aria-hidden="true">✦</span><p>参考回答会显示在这里</p><small>输入问题后点击「生成参考回答」</small></div></div>
+            </article>
+          </div>
+
+          <article class="card timeline-card">
+            <header class="card-header">
+              <div class="card-title"><i class="icon icon-clock" aria-hidden="true"></i><h2>本次会话</h2></div>
+              <span class="field-status" id="session-status" role="status"></span>
+            </header>
+            <ol id="timeline" class="timeline"><li class="empty-row">生成回答后，题目和回答将记录在这里。</li></ol>
+          </article>
+        </section>
+
+        <section data-view="practice" aria-labelledby="practice-title" hidden>
+          <header class="page-intro">
+            <h1 id="practice-title">模拟面试</h1>
+            <p>按岗位练习一道题，提交你的回答并获取反馈。</p>
+          </header>
+          <div class="workbench-grid">
+            <article class="card">
+              <header class="card-header"><div class="card-title"><i class="icon icon-chat" aria-hidden="true"></i><h2>开始练习</h2></div></header>
+              <form id="practice-form" class="card-body">
+                <div class="form-grid">
+                  <label class="field">目标岗位<input id="practice-role" type="text" maxlength="100" placeholder="例如，Java 后端开发"></label>
+                  <label class="field">练习难度<select id="practice-level"><option>基础</option><option selected>进阶</option><option>高难度</option></select></label>
+                </div>
+                <button class="button button-accent start-practice" id="practice-start" type="button">生成面试题 <span aria-hidden="true">↗</span></button>
+                <div id="practice-question" class="practice-question output" aria-label="模拟面试题"><p class="muted">面试题会显示在这里。</p></div>
+                <label class="field">你的回答<textarea id="practice-answer" rows="5" placeholder="试着用自己的话作答"></textarea></label>
+                <button class="button button-quiet start-practice" id="practice-submit" type="button">提交并获取点评</button>
+                <p class="field-status" id="practice-status" role="status"></p>
+              </form>
+            </article>
+            <article class="card answer-card">
+              <header class="card-header"><div class="card-title"><i class="icon icon-spark" aria-hidden="true">✦</i><h2>练习反馈</h2></div></header>
+              <div id="practice-feedback" class="answer-output output" aria-label="练习反馈"><div class="empty"><span class="empty-icon" aria-hidden="true">✦</span><p>回答后查看反馈</p><small>回顾表达结构、关键遗漏和可改进之处</small></div></div>
+            </article>
+          </div>
+        </section>
+
+        <section data-view="library" aria-labelledby="library-title" hidden>
+          <header class="page-intro">
+            <h1 id="library-title">资料库</h1>
+            <p>用简历、岗位描述和项目事实补充回答的上下文。</p>
+          </header>
+          <form class="card settings-card" id="library-form">
+            <div class="card-body stacked">
+              <div class="library-field">
+                <div class="field-header"><label for="resume-input">个人简历</label><label class="button button-quiet button-small file-button">导入文本<input type="file" id="resume-file" accept=".txt,.md,text/plain,text/markdown"></label></div>
+                <textarea id="resume-input" rows="5" placeholder="粘贴工作经历、教育背景和关键技能。"></textarea>
+              </div>
+              <div class="library-field">
+                <div class="field-header"><label for="job-input">岗位描述</label><label class="button button-quiet button-small file-button">导入文本<input type="file" id="job-file" accept=".txt,.md,text/plain,text/markdown"></label></div>
+                <textarea id="job-input" rows="5" placeholder="粘贴目标岗位的职责与要求。"></textarea>
+              </div>
+              <div class="library-field">
+                <div class="field-header"><label for="projects-input">项目经历</label><label class="button button-quiet button-small file-button">导入文本<input type="file" id="projects-file" accept=".txt,.md,text/plain,text/markdown"></label></div>
+                <textarea id="projects-input" rows="5" placeholder="写下负责的工作、关键决策和可核实的成果。"></textarea>
+              </div>
+              <div class="form-footer split"><span id="library-status" class="field-status" role="status"></span><button id="save-library" class="button button-accent" type="submit">保存资料</button></div>
+            </div>
+          </form>
+        </section>
+
+        <section data-view="history" aria-labelledby="history-title" hidden>
+          <header class="page-intro">
+            <h1 id="history-title">历史与复盘</h1>
+            <p>查阅已保存的题目、参考回答和模拟面试反馈。</p>
+          </header>
+          <div class="workbench-grid">
+            <article class="card">
+              <header class="card-header">
+                <div class="card-title"><i class="icon icon-clock" aria-hidden="true"></i><h2>历史记录</h2></div>
+                <div class="actions">
+                  <button id="history-export" class="button button-quiet button-small" type="button">导出</button>
+                  <button id="history-clear" class="button button-quiet button-small" type="button">清空</button>
+                </div>
+              </header>
+              <ul id="history-list" class="timeline"><li class="empty-row">暂无已保存的面试记录。</li></ul>
+              <p id="history-status" class="field-status padded" role="status"></p>
+            </article>
+            <article class="card answer-card">
+              <header class="card-header">
+                <div class="card-title"><i class="icon icon-spark" aria-hidden="true">✦</i><h2>复盘报告</h2></div>
+                <button id="review-generate" class="button button-accent button-small" type="button">生成复盘</button>
+              </header>
+              <div id="review-output" class="answer-output output" aria-label="复盘报告"><div class="empty"><span class="empty-icon" aria-hidden="true">✦</span><p>复盘报告会显示在这里</p><small>从近期记录总结薄弱项与下一次练习重点</small></div></div>
+            </article>
+          </div>
+        </section>
+
+        <section data-view="settings" aria-labelledby="settings-title" hidden>
+          <header class="page-intro">
+            <h1 id="settings-title">模型设置</h1>
+            <p>填写服务商提供的 OpenAI 兼容 API 地址，以及你自己的密钥和模型名。</p>
+          </header>
+          <form id="settings-form" class="card settings-card">
+            <header class="card-header"><div class="card-title"><i class="icon icon-slider" aria-hidden="true"></i><h2>第三方 API</h2></div></header>
+            <div class="card-body stacked">
+              <label class="field">API Base URL<input id="api-base" type="url" inputmode="url" spellcheck="false" placeholder="https://api.example.com/v1" autocomplete="off"></label>
+              <label class="field">API Key<input id="api-key" type="password" spellcheck="false" placeholder="粘贴服务商提供的 Key" autocomplete="off"></label>
+              <div class="form-grid">
+                <label class="field">对话模型<input id="api-model" type="text" maxlength="200" spellcheck="false" placeholder="填写服务商提供的模型 ID" autocomplete="off"></label>
+                <label class="field">语音转写模型（可选）<input id="asr-model" type="text" maxlength="200" spellcheck="false" placeholder="例如，whisper-1" autocomplete="off"></label>
+              </div>
+              <label class="checkbox"><input type="checkbox" id="vision-enabled" checked>允许将导入的题图发送给视觉模型</label>
+              <p class="setting-note">API Key 仅在当前页面会话使用。点击生成或转写时，所用文本、图片或音频将发送到你配置的服务。</p>
+              <div class="form-footer split">
+                <span class="field-status" id="settings-status" role="status"></span>
+                <div class="actions">
+                  <button class="button button-quiet" id="api-test" type="button">测试连接</button>
+                  <button class="button button-accent" id="save-settings" type="submit">保存设置</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
