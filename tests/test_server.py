@@ -98,6 +98,11 @@ class ServerTests(unittest.TestCase):
         self.assertEqual([json.loads(item)["text"] for item in packets[:-1]], ["模拟", "回答"])
         self.assertEqual(packets[-1], "[DONE]")
 
+    def test_second_instance_cannot_take_the_same_port(self):
+        with self.assertRaises(OSError):
+            with LocalServer(self.app.server_address, Handler):
+                self.fail("Two instances must not listen on the same address")
+
     def test_nonstream_fallback(self):
         status, body = self.chat("legacy")
         self.assertEqual(status, 200, body)

@@ -302,6 +302,8 @@ def relay_multipart(model, language, audio):
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = sys.platform != "win32"
+    allow_reuse_port = False
 
 
 class Handler(BaseHTTPRequestHandler):
