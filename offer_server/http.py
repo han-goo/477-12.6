@@ -257,9 +257,11 @@ class Handler(BaseHTTPRequestHandler):
         if "file" not in files:
             raise APIError(400, "请选择录音分片。", "audio_required")
         audio, filename, _ = files["file"]
-        config = config_from(fields)
+        provider_name = str(fields.get("asrProvider") or "segmented").strip().lower()
+        # Volcengine streams directly to the vendor, so no relay key is required.
+        config = config_from(fields) if provider_name != "volcengine" else None
         provider = create_asr_provider({
-            "asrProvider": fields.get("asrProvider", "segmented"),
+            "asrProvider": provider_name,
             "asrModel": fields.get("model", ""),
             "volcAppId": fields.get("volcAppId", ""),
             "volcAccessToken": fields.get("volcAccessToken", ""),
