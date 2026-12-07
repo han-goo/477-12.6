@@ -1,3 +1,6 @@
+node_modules/
+dist/
+release/
 __pycache__/
 *.py[cod]
 .env
@@ -7,6 +10,10 @@ __pycache__/
 recordings/
 exports/
 .venv/
-node_modules/
 playwright-report/
 test-results/
+coverage/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
