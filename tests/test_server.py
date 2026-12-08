@@ -16,7 +16,7 @@ class Relay(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path.endswith("/audio/transcriptions"):
-            if b"audio demo" not in body or b'filename="recording.wav"' not in body:
+            if b"audio demo" not in body or b'filename="segment.webm"' not in body:
                 self.send_error(400)
                 return
             self.reply("application/json", {"text": "练习录音"})
@@ -80,6 +80,15 @@ class ServerTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def get(self, path):
+        connection = HTTPConnection("127.0.0.1", self.app.server_port, timeout=8)
+        try:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            return response.status, response.read().decode("utf-8")
+        finally:
+            connection.close()
+
     def config(self, model="mock"):
         return {
             "baseUrl": f"http://127.0.0.1:{self.relay.server_port}/third-party/v1/chat/completions",
@@ -95,7 +104,12 @@ class ServerTests(unittest.TestCase):
         status, body = self.chat(headers={"Origin": origin, "Sec-Fetch-Site": "same-origin"})
         self.assertEqual(status, 200, body)
         packets = [line[6:] for line in body.splitlines() if line.startswith("data: ")]
-        self.assertEqual([json.loads(item)["text"] for item in packets[:-1]], ["模拟", "回答"])
+        events = [json.loads(item) for item in packets[:-1]]
+        self.assertEqual(events[0]["type"], "meta")
+        self.assertEqual(
+            [event["text"] for event in events if event.get("type") == "text"],
+            ["模拟", "回答"],
+        )
         self.assertEqual(packets[-1], "[DONE]")
 
     def test_second_instance_cannot_take_the_same_port(self):
@@ -126,13 +140,35 @@ class ServerTests(unittest.TestCase):
         status, body = self.chat(headers={"Host": "other.invalid"})
         self.assertEqual(status, 403)
 
+    def test_local_health_has_no_account_or_billing_dependency(self):
+        status, body = self.get("/api/health")
+        self.assertEqual(status, 200, body)
+        health = json.loads(body)
+        self.assertEqual(health["mode"], "local")
+        self.assertEqual(health["storage"], "browser")
+        self.assertFalse(health["paymentConfigured"])
+        self.assertNotIn("billing", health["capabilities"])
+
+    def test_unfinished_account_routes_are_isolated(self):
+        for path in ("/api/auth/register", "/api/usage/start", "/api/billing/orders"):
+            with self.subTest(path=path):
+                status, body = self.request(path, {})
+                self.assertEqual(status, 404, body)
+                self.assertEqual(json.loads(body)["code"], "local_mode")
+        status, body = self.get("/api/catalog")
+        self.assertEqual(status, 404, body)
+
+    def test_account_mode_cannot_start_without_a_database(self):
+        with self.assertRaises(ValueError):
+            LocalServer(("127.0.0.1", 0), Handler, local_mode=False)
+
     def test_multipart_transcription(self):
         blocks = []
         for field, value in {**self.config("transcribe"), "language": "zh"}.items():
             blocks += [f'--sample\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n'
                        f'{value}\r\n'.encode()]
-        blocks += [b'--sample\r\nContent-Disposition: form-data; name="file"; filename="voice.wav"'
-                   b'\r\nContent-Type: audio/wav\r\n\r\naudio demo\r\n--sample--\r\n']
+        blocks += [b'--sample\r\nContent-Disposition: form-data; name="file"; filename="recording.webm"'
+                   b'\r\nContent-Type: audio/webm\r\n\r\naudio demo\r\n--sample--\r\n']
         status, body = self.request("/api/transcribe", b"".join(blocks),
                                     {"Content-Type": "multipart/form-data; boundary=sample"})
         self.assertEqual(status, 200, body)

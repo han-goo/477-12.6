@@ -1,39 +1,14 @@
 {
-  "name": "offerpilot-desktop",
-  "version": "2.4.0",
+  "name": "ai-mianshi-lianxi-fupan",
+  "version": "2.5.0",
   "private": true,
-  "description": "OfferPilot AI interview and written-assessment workspace",
+  "description": "AI面试练习复盘工作台（本地免登录浏览器版）",
   "type": "module",
-  "main": "desktop/main.cjs",
   "scripts": {
-    "web": "python3 server.py --open",
-    "desktop": "electron .",
-    "test:web": "node --test tests/web.test.mjs tests/vad.test.mjs tests/diarize.test.mjs tests/weighting.test.mjs",
-    "test": "python3 -B -m unittest discover -s tests -v && node --test tests/web.test.mjs tests/vad.test.mjs tests/diarize.test.mjs tests/weighting.test.mjs",
-    "check": "node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/overlay-preload.cjs && node --check web/js/app.js && node --check web/js/vad.js && node --check web/js/diarize.js",
-    "build:sidecar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sidecar.ps1",
-    "build:win": "npm run build:sidecar && electron-builder --win nsis"
-  },
-  "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
-  },
-  "build": {
-    "appId": "cn.offerpilot.desktop",
-    "productName": "OfferPilot",
-    "directories": { "output": "release" },
-    "files": ["desktop/**/*", "web/**/*", "package.json"],
-    "extraResources": [
-      { "from": "dist/offerpilot-server.exe", "to": "offerpilot-server.exe" }
-    ],
-    "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
+    "web": "node scripts/python.mjs -B server.py --open",
+    "test:server": "node scripts/python.mjs -B -m unittest discover -s tests -v",
+    "test:web": "node --test tests/web.test.mjs",
+    "test": "node tests/run.mjs",
+    "check": "node --check web/app.js"
   }
 }

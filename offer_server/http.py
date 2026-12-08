@@ -15,7 +15,6 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import __version__
 from .asr import create_asr_provider
-from .database import Database
 from .errors import APIError
 from .knowledge import extract_text, knowledge_system_message, prepare_chunks, retrieve
 from .ocr import engine_available as ocr_available, extract_text as ocr_text
@@ -37,8 +36,11 @@ class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = sys.platform != "win32"
     allow_reuse_port = False
 
-    def __init__(self, address, handler, database):
+    def __init__(self, address, handler, database=None, *, local_mode=True):
+        if not local_mode and database is None:
+            raise ValueError("Account mode requires a database")
         self.database = database
+        self.local_mode = local_mode
         self.auth_rate = {}
         self.auth_rate_lock = threading.Lock()
         super().__init__(address, handler)
@@ -137,10 +139,20 @@ class Handler(BaseHTTPRequestHandler):
             return ""
 
     def _user_id(self, required=True):
+        if self.server.local_mode:
+            return "local"
         user_id = self.db.user_for_token(self._token())
         if required and not user_id:
             raise APIError(401, "请先登录；新账号可获得 15 分钟体验时长。", "auth_required")
         return user_id
+
+    def _isolate_account_features(self, path):
+        """Keep unfinished account, metering and billing surfaces out of local mode."""
+        account_prefixes = ("/api/auth/", "/api/library/", "/api/history/",
+                            "/api/usage/", "/api/billing/")
+        if self.server.local_mode and (
+                path == "/api/catalog" or path.startswith(account_prefixes)):
+            raise APIError(404, "本地免登录模式未启用该账户功能。", "local_mode")
 
     def _session_cookie(self, token, clear=False):
         if clear:
@@ -209,11 +221,12 @@ class Handler(BaseHTTPRequestHandler):
     def _chat(self):
         user_id = self._user_id()
         data = self._json_body()
-        self.db.require_active_usage(user_id, data.get("usageId"))
+        if not self.server.local_mode:
+            self.db.require_active_usage(user_id, data.get("usageId"))
         config = config_from(data)
         messages = validated_messages(data.get("messages"))
         sources, knowledge_warning = [], ""
-        if data.get("useKnowledge", True):
+        if not self.server.local_mode and data.get("useKnowledge", True):
             sources, knowledge_warning = retrieve(
                 self.db, user_id, self._query_text(messages), config,
                 str(data.get("embeddingModel", "")).strip(), limit=5,
@@ -253,7 +266,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "multipart/form-data":
             raise APIError(415, "请使用表单上传音频。", "multipart_required")
         fields, files = parse_multipart(self.headers["Content-Type"], self._body(MAX_AUDIO_BODY))
-        self.db.require_active_usage(user_id, fields.get("usageId"))
+        if not self.server.local_mode:
+            self.db.require_active_usage(user_id, fields.get("usageId"))
         if "file" not in files:
             raise APIError(400, "请选择录音分片。", "audio_required")
         audio, filename, _ = files["file"]
@@ -323,6 +337,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self._local_request()
+            self._isolate_account_features(self.path)
             routes = {
                 "/api/auth/register": self._register, "/api/auth/login": self._login,
                 "/api/auth/logout": self._logout, "/api/test": self._test,
@@ -395,11 +410,16 @@ class Handler(BaseHTTPRequestHandler):
             self._local_request()
             parsed = urlsplit(self.path)
             path = parsed.path
+            self._isolate_account_features(path)
             if path == "/api/health":
+                capabilities = ["interview", "written", "knowledge", "history"]
+                if not self.server.local_mode:
+                    capabilities.append("billing")
                 self._json(200, {"ok": True, "version": __version__, "product": "OfferPilot",
-                                 "paymentConfigured": payment_provider().configured,
-                                 "ocrAvailable": ocr_available(),
-                                 "capabilities": ["interview", "written", "knowledge", "history", "billing"]})
+                                 "mode": "local" if self.server.local_mode else "account",
+                                 "storage": "browser" if self.server.local_mode else "server",
+                                 "paymentConfigured": False if self.server.local_mode else payment_provider().configured,
+                                 "ocrAvailable": ocr_available(), "capabilities": capabilities})
                 return
             if path == "/api/catalog":
                 self._json(200, {"plans": public_plans(), "trialMinutes": 15,
