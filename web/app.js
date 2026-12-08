@@ -24,7 +24,7 @@ const make = (tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
-const LIMITS = { image: 4 * 1024 * 1024, audio: 25 * 1024 * 1024, context: 14000, history: 100 };
+const LIMITS = { image: 4 * 1024 * 1024, audio: 12 * 1024 * 1024, context: 14000, history: 100 };
 
 function load(key, defaultValue) {
   try {
@@ -666,7 +666,7 @@ function finishRecording(session) {
   }
   resetRecorderButtons();
   show("audio-status", !audio ? "录音为空，请重试。"
-    : (audio.size > LIMITS.audio ? "可试听。录音超过 25 MB，请缩短后再转写。" : "录音已结束，可试听或转写到题目输入框。"));
+    : (audio.size > LIMITS.audio ? "可试听。录音超过 12 MB，请缩短后再转写。" : "录音已结束，可试听或转写到题目输入框。"));
 }
 
 function stopRecording() {
@@ -735,7 +735,7 @@ async function transcribe() {
     return;
   }
   if (audio.size > LIMITS.audio) {
-    show("audio-status", "这段录音超过 25 MB，请重新录一段更短的。");
+    show("audio-status", "这段录音超过 12 MB，请重新录一段更短的。");
     return;
   }
   availability(["transcribe", "mic-record", "tab-record"], false);
