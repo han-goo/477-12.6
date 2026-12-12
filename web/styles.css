@@ -101,6 +101,7 @@ h2 { font-size: 1rem; font-weight: 650; }
 .workspace { min-width: 0; }
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
@@ -237,6 +238,9 @@ audio { display: block; width: 100%; margin-top: 10px; }
 .history-entry .history-answer { margin-top: 8px; padding: 10px; border-radius: 7px; background: var(--input); }
 
 .settings-card { max-width: 860px; }
+.settings-card + .settings-card { margin-top: 17px; }
+#account-entry { margin-right: auto; font-variant-numeric: tabular-nums; }
+#usage-toggle[data-active="true"] { background: #ffd590; border-color: #ffd590; }
 .stacked { display: grid; gap: 16px; }
 .field, .library-field { display: grid; gap: 6px; }
 .field, .field-header label:not(.file-button), .checkbox { font-weight: 600; font-size: .89rem; }

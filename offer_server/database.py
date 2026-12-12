@@ -13,6 +13,8 @@ from .errors import APIError
 from .plans import PLANS, TRIAL_MINUTES
 from .security import hash_password, new_session_token, token_digest, verify_password
 
+MAX_USAGE_GAP = 120
+
 SCHEMA = """
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
@@ -203,15 +205,24 @@ class Database:
             connection.execute("DELETE FROM auth_sessions WHERE token_hash=?", (token_digest(token),))
 
     def require_active_usage(self, user_id, usage_id):
-        if not usage_id:
+        if not isinstance(usage_id, str) or not usage_id:
             raise APIError(402, "请先开始一次计时会话。", "usage_required")
-        with self.connect() as connection:
+        with self._write_lock, self.connect() as connection:
             row = connection.execute(
-                "SELECT id FROM usage_sessions WHERE id=? AND user_id=? AND active=1",
+                "SELECT last_billed_at FROM usage_sessions WHERE id=? AND user_id=? AND active=1",
                 (usage_id, user_id),
             ).fetchone()
             if not row:
                 raise APIError(402, "计时会话已结束，请重新开始。", "usage_required")
+            # 两次心跳之间也可能用尽时长，先结清再返回提示。
+            remaining = self._public_row(self._user_row(connection, user_id))["secondsBalance"]
+            elapsed = max(0, int(self.clock() - row["last_billed_at"]))
+            if elapsed > MAX_USAGE_GAP:
+                self.settle_usage(user_id, usage_id, close=True)
+                raise APIError(402, "计时已中断，请重新开始。", "usage_required")
+            if remaining <= elapsed:
+                self.settle_usage(user_id, usage_id, close=True)
+                raise APIError(402, "可用时长已用完，仍可使用本地演示。", "insufficient_minutes")
 
     def start_usage(self, user_id, kind):
         if kind not in ("interview", "written", "practice"):
@@ -222,7 +233,7 @@ class Database:
             try:
                 user = self._public_row(self._user_row(connection, user_id))
                 if user["secondsBalance"] <= 0:
-                    raise APIError(402, "体验时长已用完，请选择套餐后继续。", "insufficient_minutes")
+                    raise APIError(402, "可用时长已用完，仍可使用本地演示。", "insufficient_minutes")
                 usage_id = uuid.uuid4().hex
                 connection.execute(
                     "INSERT INTO usage_sessions(id,user_id,kind,started_at,last_billed_at,last_seen_at) VALUES(?,?,?,?,?,?)",
@@ -246,13 +257,15 @@ class Database:
                     raise APIError(404, "计时会话不存在。", "usage_not_found")
                 active = bool(row["active"] and not close)
                 if row["active"]:
-                    # Heartbeats are expected every 20 seconds. Long-suspended clients are capped.
-                    elapsed = max(0, min(120, int(now - row["last_billed_at"])))
+                    # 正常心跳间隔为 20 秒。长时间中断后按既有上限结算，结束旧会话。
+                    gap = max(0, int(now - row["last_billed_at"]))
+                    elapsed = min(MAX_USAGE_GAP, gap)
                     user = self._user_row(connection, user_id)
                     expired = bool(user["plan_expires_at"] and user["plan_expires_at"] <= now)
                     consumed = 0 if expired else min(elapsed, max(0, user["seconds_balance"]))
                     connection.execute("UPDATE users SET seconds_balance=MAX(0,seconds_balance-?) WHERE id=?", (consumed, user_id))
-                    active = not close and consumed >= elapsed and not expired
+                    active = (not close and not expired and gap <= MAX_USAGE_GAP
+                              and user["seconds_balance"] > consumed)
                     connection.execute(
                         "UPDATE usage_sessions SET last_billed_at=?,last_seen_at=?,billed_seconds=billed_seconds+?,active=? WHERE id=?",
                         (now, now, consumed, 1 if active else 0, usage_id),

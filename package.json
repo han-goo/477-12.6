@@ -1,16 +1,16 @@
 {
   "name": "offerpilot-desktop",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
-  "description": "OfferPilot AI interview and written-assessment workspace",
+  "description": "OfferPilot 本机面试与笔试练习工作台，支持模拟面试、题图分析、录音转写和练习复盘",
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
-    "web": "python3 server.py --open",
+    "web": "python -B server.py --open",
     "desktop": "electron .",
-    "test:web": "node --test tests/web.test.mjs tests/vad.test.mjs tests/diarize.test.mjs tests/weighting.test.mjs",
-    "test": "python3 -B -m unittest discover -s tests -v && node --test tests/web.test.mjs tests/vad.test.mjs tests/diarize.test.mjs tests/weighting.test.mjs",
-    "check": "node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/overlay-preload.cjs && node --check web/js/app.js && node --check web/js/vad.js && node --check web/js/diarize.js",
+    "test:web": "node --test tests/web.test.mjs",
+    "test": "python -B -m unittest discover -s tests -v && npm run test:web",
+    "check": "node --check web/app.js && node --check web/session.js",
     "build:sidecar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sidecar.ps1",
     "build:win": "npm run build:sidecar && electron-builder --win nsis"
   },

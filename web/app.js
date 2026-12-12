@@ -1,4 +1,4 @@
-"use strict";
+import { LocalSession } from "./session.js";
 
 const element = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
@@ -24,7 +24,7 @@ const make = (tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
-const LIMITS = { image: 4 * 1024 * 1024, audio: 25 * 1024 * 1024, context: 14000, history: 100 };
+const LIMITS = { image: 4 * 1024 * 1024, audio: 12 * 1024 * 1024, context: 14000, history: 100 };
 
 function load(key, defaultValue) {
   try {
@@ -60,6 +60,11 @@ let pendingMedia = false;
 let active = null;
 let practiceQuestion = "";
 let practiceTurn = 0;
+let registering = false;
+const session = new LocalSession(async (path, payload) => {
+  const response = await (payload === undefined ? fetch(path) : postJSON(path, payload));
+  return jsonResponse(response);
+}, renderAccount);
 
 const sampleQuestions = [
   "请介绍一个你主导的项目。你们遇到的难点是什么？你是怎么验证方案有效的？",
@@ -106,6 +111,63 @@ function updateConnection() {
     node.title = needsKey ? "刷新页面后需要重新填写中转站 API Key。"
       : (liveModel() ? settings.model + "（连接可在模型设置中测试）" : "尚未配置中转站");
   }
+  renderAccount();
+}
+
+function renderAccount(message) {
+  const { user, usageId, busy } = session;
+  const seconds = user?.secondsBalance || 0;
+  const balance = Math.floor(seconds / 60) + " 分 " + String(seconds % 60).padStart(2, "0") + " 秒";
+  show("account-entry", user ? (usageId ? "计时中 · " : "") + "剩余 " + balance : "登录或注册");
+  show("account-title", user ? "本机账号 · " + user.displayName : "本机账号");
+  visible("account-form", !user);
+  visible("logout", Boolean(user));
+  visible("usage-toggle", Boolean(user));
+  show("usage-toggle", usageId ? "停止计时" : "开始计时");
+  element("usage-toggle").dataset.active = String(Boolean(usageId));
+  availability(["usage-toggle"], !busy && (usageId || (seconds > 0 && liveModel() && !requiresKey())));
+  availability(["auth-submit", "auth-switch", "logout"], !busy);
+  availability(["save-settings"], !usageId && !busy);
+  if (message !== undefined) show("account-status", message);
+}
+
+function setRegistrationMode(enabled) {
+  registering = enabled;
+  visible("nickname-field", registering);
+  element("account-name").required = registering;
+  element("account-password").autocomplete = registering ? "new-password" : "current-password";
+  show("auth-submit", registering ? "注册并登录" : "登录");
+  show("auth-switch", registering ? "已有账号，去登录" : "注册本机账号");
+  show("account-status", "");
+}
+
+async function accountAction(action, payload) {
+  if (session.busy) return;
+  show("account-status", "");
+  try {
+    await session.perform(action, payload);
+    if (action === "logout") {
+      apiKey = "";
+      fillSettings();
+      updateConnection();
+      show("account-status", "已退出，当前页面的接口密钥已清除。");
+    } else if (action === "register" || action === "login") {
+      element("account-password").value = "";
+      setRegistrationMode(false);
+      show("account-status", "已登录。保存模型设置后，即可从顶部开始计时。");
+    }
+  } catch (error) {
+    const message = errorMessage(error);
+    show("account-status", message);
+    if (action === "start" || action === "stop") changeView("settings");
+  }
+}
+
+function requireUsage() {
+  if (!session.user) throw new Error("请先点击顶部的「登录或注册」，登录本机账号。");
+  if (!session.user.secondsBalance) throw new Error("可用时长已用完，仍可使用本地演示。");
+  if (!session.usageId || session.busy) throw new Error("请先点击顶部的「开始计时」。");
+  return session.usageId;
 }
 
 function configuration() {
@@ -146,7 +208,11 @@ async function jsonResponse(response) {
   let data;
   try { data = await response.json(); }
   catch { throw new Error("收到了无法解析的响应。请确认本地服务正在运行。"); }
-  if (!response.ok || data.error) throw new Error(data.error || "请求失败（" + response.status + "）。");
+  if (!response.ok || data.error) {
+    const error = new Error(data.error || "请求失败（" + response.status + "）。");
+    error.code = data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -185,6 +251,10 @@ async function testSettings() {
 
 function saveSettings(event) {
   event.preventDefault();
+  if (session.usageId) {
+    show("settings-status", "请先停止计时，再更改模型设置。");
+    return;
+  }
   try {
     const config = configuration();
     validateConfig(config);
@@ -249,7 +319,7 @@ function systemMessage(instruction) {
 
 async function chatStream(messages, signal, update) {
   const response = await postJSON("/api/chat", {
-    baseUrl: settings.baseUrl, apiKey, model: settings.model, messages,
+    baseUrl: settings.baseUrl, apiKey, model: settings.model, messages, usageId: requireUsage(),
   }, signal);
   if (!response.ok) await jsonResponse(response);
   if (!response.headers.get("Content-Type")?.includes("text/event-stream")) {
@@ -456,6 +526,7 @@ async function runGeneration({ outputId, statusId, messages, demo, complete, con
     show(statusId, liveModel() ? "生成完成" : "本地演示 · 已完成");
     complete?.(text);
   } catch (error) {
+    session.handleError(error);
     show(statusId, error.name === "AbortError" ? "已停止生成" : errorMessage(error));
     if (!element(outputId)?.textContent) show(outputId, "还没有可显示的结果。");
   } finally {
@@ -666,7 +737,7 @@ function finishRecording(session) {
   }
   resetRecorderButtons();
   show("audio-status", !audio ? "录音为空，请重试。"
-    : (audio.size > LIMITS.audio ? "可试听。录音超过 25 MB，请缩短后再转写。" : "录音已结束，可试听或转写到题目输入框。"));
+    : (audio.size > LIMITS.audio ? "可试听。录音超过 12 MiB，请缩短后再转写。" : "录音已结束，可试听或转写到题目输入框。"));
 }
 
 function stopRecording() {
@@ -735,7 +806,7 @@ async function transcribe() {
     return;
   }
   if (audio.size > LIMITS.audio) {
-    show("audio-status", "这段录音超过 25 MB，请重新录一段更短的。");
+    show("audio-status", "这段录音超过 12 MiB，请重新录一段更短的。");
     return;
   }
   availability(["transcribe", "mic-record", "tab-record"], false);
@@ -746,6 +817,7 @@ async function transcribe() {
   data.set("model", settings.transcriptionModel);
   data.set("file", audio, audio.type.includes("mp4") ? "recording.m4a" : "recording.webm");
   try {
+    data.set("usageId", requireUsage());
     const result = await jsonResponse(await fetch("/api/transcribe", { method: "POST", body: data }));
     if (typeof result.text !== "string" || !result.text.trim()) throw new Error("转写模型没有返回文字。");
     const question = element("question-input");
@@ -753,6 +825,7 @@ async function transcribe() {
     question.focus();
     show("audio-status", "转写已填入题目输入框，可以修改后发送。");
   } catch (error) {
+    session.handleError(error);
     show("audio-status", errorMessage(error));
   } finally {
     resetRecorderButtons();
@@ -763,6 +836,22 @@ function bind() {
   for (const target of all("[data-view-target]")) {
     target.addEventListener("click", () => changeView(target.dataset.viewTarget));
   }
+  on("account-entry", "click", () => {
+    changeView("settings");
+    element(session.user ? "logout" : "account-email").focus();
+  });
+  on("auth-switch", "click", () => setRegistrationMode(!registering));
+  on("account-form", "submit", (event) => {
+    event.preventDefault();
+    const credentials = { email: read("account-email"), password: element("account-password").value };
+    if (registering) credentials.displayName = read("account-name");
+    accountAction(registering ? "register" : "login", credentials);
+  });
+  on("logout", "click", () => accountAction("logout"));
+  on("usage-toggle", "click", () => {
+    const kind = element("practice-form").closest("section").hidden ? "interview" : "practice";
+    accountAction(session.usageId ? "stop" : "start", { kind });
+  });
   on("settings-form", "submit", saveSettings);
   on("api-test", "click", testSettings);
   on("library-form", "submit", saveLibrary);
@@ -801,6 +890,16 @@ function bind() {
   window.addEventListener("pagehide", () => {
     active?.abort();
     recording?.stream.getTracks().forEach((track) => track.stop());
+    if (session.usageId) {
+      const body = JSON.stringify({ usageId: session.usageId });
+      session.clearTimer();
+      fetch("/api/usage/stop", {
+        method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true,
+      }).catch(() => {});
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) accountAction("me");
   });
 }
 
@@ -816,3 +915,4 @@ availability(["stop-answer", "answer-copy", "stop-record", "transcribe", "downlo
 clearImage();
 visible("audio-player", false);
 changeView("workbench");
+accountAction("me");

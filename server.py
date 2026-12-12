@@ -1,4 +1,4 @@
-"""OfferPilot local server entry point."""
+"""OfferPilot 本机面试练习工作台"""
 
 import argparse
 import os
@@ -12,13 +12,13 @@ from offer_server.database import Database
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765, help="Loopback HTTP port (default: 8765)")
-    parser.add_argument("--open", action="store_true", help="Open the application in a browser")
+    parser.add_argument("--port", type=int, default=8765, help="本机 HTTP 端口，默认为 8765")
+    parser.add_argument("--open", action="store_true", help="启动时在浏览器打开工作台")
     parser.add_argument("--data-dir", default=os.environ.get("OFFERPILOT_DATA_DIR", ""),
-                        help="Writable data directory (default: ~/.offerpilot)")
+                        help="可写入的数据目录，默认为 ~/.offerpilot")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
-        parser.error("--port must be between 0 and 65535")
+        parser.error("--port 端口必须介于 0 和 65535 之间")
     data_dir = Path(args.data_dir).expanduser() if args.data_dir else Path.home() / ".offerpilot"
     try:
         database = Database(data_dir / "offerpilot.db")

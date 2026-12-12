@@ -1,10 +1,10 @@
-# Optional document parsers. Core server and TXT/Markdown retrieval use only the standard library.
+# 可选的文档解析依赖。核心服务及 TXT、Markdown 检索仅使用 Python 标准库。
 pypdf>=4.0,<7.0
 python-docx>=1.0,<2.0
 openpyxl>=3.1,<4.0
 python-pptx>=1.0,<2.0
 
-# Optional offline OCR for question screenshots (runs on ONNX Runtime, no network call).
+# 可选的离线题图识别依赖。使用 ONNX Runtime 在本地处理。
 rapidocr_onnxruntime>=1.3,<2.0
 onnxruntime>=1.16
 opencv-python-headless>=4.8

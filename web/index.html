@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <meta name="description" content="用文字、题图或录音练习面试，结合简历与岗位要求生成参考回答和复盘建议。">
   <title>477-12.6 · AI 面试工作台</title>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#workspace">跳转到工作区</a>
@@ -24,7 +25,7 @@
         <button type="button" data-view-target="practice"><i class="icon icon-chat" aria-hidden="true"></i>模拟面试</button>
         <button type="button" data-view-target="library"><i class="icon icon-library" aria-hidden="true"></i>资料库</button>
         <button type="button" data-view-target="history"><i class="icon icon-clock" aria-hidden="true"></i>历史与复盘</button>
-        <button type="button" data-view-target="settings"><i class="icon icon-slider" aria-hidden="true"></i>模型设置</button>
+        <button type="button" data-view-target="settings"><i class="icon icon-slider" aria-hidden="true"></i>账号与模型设置</button>
       </nav>
       <div class="sidebar-footer">
         <div class="local-mark" aria-hidden="true"><i class="icon icon-laptop"></i></div>
@@ -34,6 +35,8 @@
 
     <div class="workspace" id="workspace" tabindex="-1">
       <header class="topbar">
+        <button class="text-button" type="button" id="account-entry">登录或注册</button>
+        <button class="button button-accent" type="button" id="usage-toggle" hidden>开始计时</button>
         <div class="status-pill"><span class="status-dot" aria-hidden="true"></span><span id="connection-status" role="status">模型待配置</span></div>
         <button class="button button-quiet" id="new-session" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
       </header>
@@ -176,14 +179,36 @@
 
         <section data-view="settings" aria-labelledby="settings-title" hidden>
           <header class="page-intro">
-            <h1 id="settings-title">模型设置</h1>
-            <p>填写服务商提供的 OpenAI 兼容 API 地址，以及你自己的密钥和模型名。</p>
+            <h1 id="settings-title">账号与模型设置</h1>
+            <p>本地演示无需登录。使用自己的模型生成回答或转写录音前，请登录、保存模型设置并点击顶部的「开始计时」。</p>
           </header>
+          <article class="card settings-card">
+            <header class="card-header">
+              <h2 id="account-title">本机账号</h2>
+              <button class="text-button" id="logout" type="button" hidden>退出登录</button>
+            </header>
+            <div class="card-body stacked">
+              <form id="account-form" class="stacked" aria-labelledby="account-title">
+                <div class="form-grid">
+                  <label class="field">邮箱<input id="account-email" type="email" autocomplete="username" maxlength="254" required></label>
+                  <label class="field">密码<input id="account-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="10 至 128 个字符" required></label>
+                </div>
+                <label class="field" id="nickname-field" hidden>昵称<input id="account-name" autocomplete="nickname" maxlength="40"></label>
+                <div class="actions">
+                  <button class="button button-accent" id="auth-submit" type="submit">登录</button>
+                  <button class="text-button" id="auth-switch" type="button">注册本机账号</button>
+                </div>
+              </form>
+              <p class="field-status" id="account-status" role="status"></p>
+              <p class="setting-note">新账号有 15 分钟体验时长。计时期间即使没有提问也会扣减时长，练习结束后请点击「停止计时」。当前未接入支付。</p>
+              <p class="setting-note">账号保存在本机。浏览器中的资料与历史由同一浏览器配置下的账号共享，退出登录不会清空。</p>
+            </div>
+          </article>
           <form id="settings-form" class="card settings-card">
             <header class="card-header"><div class="card-title"><i class="icon icon-slider" aria-hidden="true"></i><h2>第三方 API</h2></div></header>
             <div class="card-body stacked">
-              <label class="field">API Base URL<input id="api-base" type="url" inputmode="url" spellcheck="false" placeholder="https://api.example.com/v1" autocomplete="off"></label>
-              <label class="field">API Key<input id="api-key" type="password" spellcheck="false" placeholder="粘贴服务商提供的 Key" autocomplete="off"></label>
+              <label class="field">接口地址（API Base URL）<input id="api-base" type="url" inputmode="url" spellcheck="false" placeholder="https://api.example.com/v1" autocomplete="off"></label>
+              <label class="field">接口密钥（API Key）<input id="api-key" type="password" spellcheck="false" placeholder="粘贴服务商提供的密钥" autocomplete="off"></label>
               <div class="form-grid">
                 <label class="field">对话模型<input id="api-model" type="text" maxlength="200" spellcheck="false" placeholder="填写服务商提供的模型 ID" autocomplete="off"></label>
                 <label class="field">语音转写模型（可选）<input id="asr-model" type="text" maxlength="200" spellcheck="false" placeholder="例如，whisper-1" autocomplete="off"></label>

@@ -1,24 +1,22 @@
 @echo off
 setlocal
+chcp 65001 >nul
 cd /d "%~dp0"
+if exist ".venv\Scripts\python.exe" (
+  set "PYTHON=.venv\Scripts\python.exe"
+  goto launch
+)
 where py >nul 2>&1
 if errorlevel 1 goto use_python
 set "PYTHON=py -3"
-goto bootstrap
+goto launch
 :use_python
 set "PYTHON=python"
-:bootstrap
-if not exist ".venv\Scripts\python.exe" (
-  echo Creating local Python environment...
-  %PYTHON% -m venv .venv
-  if errorlevel 1 goto failed
-  .venv\Scripts\python.exe -m pip install -r requirements.txt
-  if errorlevel 1 goto failed
-)
-.venv\Scripts\python.exe -B server.py --open %*
+:launch
+%PYTHON% -B server.py --open %*
 if errorlevel 1 goto failed
 exit /b 0
 :failed
-echo OfferPilot failed to start. Review the error above.
+echo 启动失败。请确认已安装 Python 3.10 或更新版本，并查看上方提示。
 pause
 exit /b 1
